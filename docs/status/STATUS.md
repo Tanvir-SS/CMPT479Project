@@ -1,5 +1,33 @@
 # Project status
 
+Updated **2026-11-26 (America/Vancouver)**.
+
+**Phase 36 complete — large SNAP tailed triangle comparison**
+
+- [x] Validate the three SNAP graphs and freeze all 24 allocations.
+- [x] Start the serial seed-43 experiment in its separate results directory.
+- [x] Complete all 480 estimates and verify saved outputs across 24 cells.
+
+RR-only had lower RMSE and MARE in all 12 comparisons. Hybrid reduced mean
+runtime by 27.3% on Facebook and 18.8% on Wikispeedia. See the
+[paired results and allocations](checkpoints/36_tailed_triangle_large_comparison.md).
+
+## Preserved checkpoint 35 completion
+
+Updated **2026-11-26 (America/Vancouver)**.
+
+**Phase 35 complete — preliminary tailed triangle comparison**
+
+- [x] Implement both research simulators and the public hybrid allocation search.
+- [x] Pass 10 targeted tests and 8 native ESCAPE fixture comparisons.
+- [x] Validate seven inputs and complete 1,120 estimates across 56 cells.
+- [x] Save allocations, observations, metrics and the [comparison report](checkpoints/35_tailed_triangle_pilot.md).
+
+RR-only had lower RMSE and MARE in all 28 matched comparisons. On Email-Eu-core
+both methods took about half a second per trial. Final selection awaits review.
+
+## Preserved checkpoint 34 completion
+
 Updated **2026-11-23 (America/Vancouver)**.
 
 **Phase 34 complete — larger SNAP datasets and exact ground truth**

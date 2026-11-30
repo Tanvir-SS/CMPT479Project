@@ -161,7 +161,8 @@ def simulate_four_cliques(graph: SimpleGraph, epsilon: float, *,
                           ordering: str = "fixed", cap_mode: str = "uncapped",
                           cap: int | None = None, public_order: Sequence[int] | None = None,
                           seed: int | None = None, budget: CliqueBudget | None = None,
-                          beta: float = 0.05, kcore_config=None) -> CliqueRun:
+                          beta: float = 0.05, kcore_config=None,
+                          large_public_cap: bool = False) -> CliqueRun:
     """Full research protocol with explicit local-report transcript; no exact data."""
     epsilon = validate_epsilon(epsilon)
     expected = allocate_budget(epsilon, ordering, cap_mode)
@@ -175,8 +176,11 @@ def simulate_four_cliques(graph: SimpleGraph, epsilon: float, *,
     if isinstance(beta,bool) or not isinstance(beta,(int,float)) or not 0<beta<1:
         raise ValueError("beta must be strictly between zero and one")
     n = graph.num_vertices
-    if n>1000:
-        raise ValueError("dense four-clique simulator supports at most 1000 vertices")
+    # Keep the historical dense-simulator limit unless the caller explicitly
+    # selects the large SNAP k-CoreD/public-cap evaluation path.
+    limit = 4604 if large_public_cap and ordering == "kcore" and cap_mode == "public" else 1000
+    if n > limit:
+        raise ValueError(f"dense four-clique simulator supports at most {limit} vertices")
     if ordering=="kcore" and public_order is not None:
         raise ValueError("a public order cannot replace private k-CoreD levels")
     order = validate_order(n, public_order)

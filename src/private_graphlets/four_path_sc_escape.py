@@ -164,7 +164,8 @@ class SCEscapeRun:
 
 def simulate_sc_escape(graph: SimpleGraph, *, budget: SCEscapeBudget,
                        public_max_degree: int, seed: int | None = None,
-                       streams: SCEscapeStreams | None = None) -> SCEscapeRun:
+                       streams: SCEscapeStreams | None = None,
+                       large_graph: bool = False) -> SCEscapeRun:
     """Simulate two rounds on a fixed public vertex set with public degree bound.
 
     Input validation is offline, not an extra private release. All clients send
@@ -176,8 +177,10 @@ def simulate_sc_escape(graph: SimpleGraph, *, budget: SCEscapeBudget,
     if not isinstance(budget, SCEscapeBudget):
         raise ValueError("explicit SCEscapeBudget required")
     n = graph.num_vertices
-    if n > 1000:
-        raise ValueError("SC-ESCAPE simulator supports at most 1000 vertices")
+    # The dense RR transcript grows quadratically. Larger SNAP runs opt in.
+    vertex_limit = 4604 if large_graph else 1000
+    if n > vertex_limit:
+        raise ValueError(f"SC-ESCAPE simulator supports at most {vertex_limit} vertices")
     if (isinstance(public_max_degree, bool) or not isinstance(public_max_degree, Integral)
             or public_max_degree < 0):
         raise ValueError("public_max_degree must be an explicit nonnegative integer")
@@ -221,7 +224,8 @@ def simulate_sc_escape(graph: SimpleGraph, *, budget: SCEscapeBudget,
 
 def estimate_sc_escape(graph: SimpleGraph, *, budget: SCEscapeBudget,
                        public_max_degree: int, seed: int | None = None,
-                       streams: SCEscapeStreams | None = None) -> SCEscapeResult:
+                       streams: SCEscapeStreams | None = None,
+                       large_graph: bool = False) -> SCEscapeResult:
     """Aggregate result only; seeds, raw degrees and exact truth are not attached."""
     return simulate_sc_escape(graph, budget=budget, public_max_degree=public_max_degree,
-                              seed=seed, streams=streams).result
+                              seed=seed, streams=streams, large_graph=large_graph).result

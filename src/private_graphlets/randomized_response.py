@@ -60,3 +60,23 @@ def rr_matrix(n: int, reports: tuple[bool, ...], epsilon: float) -> np.ndarray:
     result[(indices[1], indices[0])] = result[indices]
     result.flags.writeable = False
     return result
+
+
+def rr_matrix_rowwise(graph, epsilon, rng, *, keep_reports=False):
+    """Build mirrored float64 weights row by row; optionally keep one byte per report."""
+    n = graph.num_vertices
+    params = rr_parameters(epsilon)
+    weights = np.zeros((n, n), dtype=np.float64)
+    reports = bytearray()
+    for v, neighbors in enumerate(graph.adjacency):
+        bits = rng.random(n-v-1) < params.flip_probability
+        for w in neighbors:
+            if w > v:
+                bits[w-v-1] ^= True
+        if keep_reports:
+            reports.extend(bits.tobytes())
+        values = np.where(bits, params.maximum, -params.a)
+        weights[v, v+1:] = values
+        weights[v+1:, v] = values
+    weights.flags.writeable = False
+    return weights, bytes(reports)

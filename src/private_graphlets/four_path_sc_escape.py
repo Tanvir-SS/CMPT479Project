@@ -117,7 +117,7 @@ def local_product_report(vertex: int, neighbors: frozenset[int],
 
 
 def local_triangle_report(vertex: int, neighbors: frozenset[int],
-                          rr_lower: tuple[bool, ...], p: float, scale: float,
+                          rr_lower: tuple[bool, ...] | bytes, p: float, scale: float,
                           rng: np.random.Generator) -> float:
     """Client receives full G'; t_i, s_i and actual neighbors are never returned."""
     lower = sorted(u for u in neighbors if u < vertex)
@@ -130,7 +130,7 @@ def local_triangle_report(vertex: int, neighbors: frozenset[int],
 @dataclass(frozen=True)
 class SCEscapeTranscript:
     noisy_degrees: tuple[float, ...]
-    rr_lower: tuple[bool, ...]
+    rr_lower: tuple[bool, ...] | bytes
     local_product_reports: tuple[float, ...]
     local_triangle_reports: tuple[float, ...]
 
@@ -178,7 +178,7 @@ def simulate_sc_escape(graph: SimpleGraph, *, budget: SCEscapeBudget,
         raise ValueError("explicit SCEscapeBudget required")
     n = graph.num_vertices
     # The dense RR transcript grows quadratically. Larger SNAP runs opt in.
-    vertex_limit = 4604 if large_graph else 1000
+    vertex_limit = 12008 if large_graph else 1000
     if n > vertex_limit:
         raise ValueError(f"SC-ESCAPE simulator supports at most {vertex_limit} vertices")
     if (isinstance(public_max_degree, bool) or not isinstance(public_max_degree, Integral)
@@ -203,8 +203,9 @@ def simulate_sc_escape(graph: SimpleGraph, *, budget: SCEscapeBudget,
     # Round 1: independent degree and lower-triangular RR reports.
     degrees = tuple(local_degree_report(row, budget.degree, streams.degree)
                     for row in graph.adjacency)
-    rr_lower = tuple(bit for v, row in enumerate(graph.adjacency)
-                     for bit in local_rr_lower_row(v, row, budget.rr, streams.rr))
+    bits = (bit for v, row in enumerate(graph.adjacency)
+            for bit in local_rr_lower_row(v, row, budget.rr, streams.rr))
+    rr_lower = bytes(bits) if n > 4604 else tuple(bits)
     centered = tuple(_finite(d - 1.0) for d in degrees)
     h = max(map(abs, centered), default=0.0)
     p = rr_parameters(budget.rr).flip_probability

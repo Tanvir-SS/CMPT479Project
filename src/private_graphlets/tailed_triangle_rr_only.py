@@ -21,6 +21,17 @@ def polynomial(weights):
     return float(0.5 * np.sum(row_sum[:, None] * x * common) - np.sum(x * x * common))
 
 
-def estimate(graph, epsilon, *, seed=None):
+def estimate(graph, epsilon, *, seed=None, blocked=False):
+    if blocked:
+        x, _ = rr.rr_matrix_rowwise(graph, epsilon, make_rng(seed))
+        # Each block contributes its rows of the original two full-matrix sums.
+        terms = []
+        with np.errstate(over="raise", invalid="raise"):
+            for i in range(0, len(x), 128):
+                rows = x[i:i+128]
+                common = rows @ x
+                terms.append(.5 * np.sum(rows.sum(axis=1)[:, None] * rows * common)
+                             - np.sum(rows * rows * common))
+        return TailedTriangleResult(float(np.sum(terms)))
     bits = rr.sample_rr_upper(graph, epsilon, make_rng(seed))
     return TailedTriangleResult(polynomial(rr.rr_matrix(graph.num_vertices, bits, epsilon)))

@@ -1,5 +1,16 @@
 # Project status
 
+**Phase 38 — SNAP 10k runners prepared for owner execution (2026-12-01)**
+
+- [x] Add five independent entry points and serial atomic trial checkpointing.
+- [x] Scope memory changes to the new execution paths and extend explicit size opt-ins.
+- [x] Inspect source and check syntax.
+- [ ] Owner-run evaluations and subsequent review of observed metrics.
+
+[Implementation checkpoint](checkpoints/38_snap_10k_runners.md)
+
+## Preserved checkpoint 37 completion
+
 Updated **2026-12-01 (America/Vancouver)**.
 
 **Phase 37 complete — opt-in SNAP graphs above 10,000 vertices**

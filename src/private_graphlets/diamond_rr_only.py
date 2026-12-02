@@ -15,7 +15,7 @@ import numpy as np
 
 from private_graphlets.graph import SimpleGraph
 from private_graphlets.noise import validate_epsilon
-from private_graphlets.randomized_response import sample_rr_upper, rr_matrix
+from private_graphlets.randomized_response import sample_rr_upper, rr_matrix, rr_matrix_rowwise
 
 
 def diamond_polynomial(weights: np.ndarray) -> float:
@@ -46,6 +46,22 @@ def diamond_polynomial(weights: np.ndarray) -> float:
     return estimate
 
 
+def _blocked_polynomial(weights, width=256):
+    """Upper block triangle of the same two wedge products, with bounded scratch."""
+    def terms():
+        n = len(weights)
+        for i in range(0, n, width):
+            left = weights[i:i+width]
+            squared = left * left
+            for j in range(i, n, width):
+                right = weights[j:j+width]
+                wedge = left @ right.T
+                value = .5 * left[:, j:j+width] * (wedge*wedge - squared @ (right*right).T)
+                yield np.sum(np.triu(value, 1) if i == j else value)
+    with np.errstate(over="raise", invalid="raise"):
+        return math.fsum(terms())
+
+
 @dataclass(frozen=True, slots=True)
 class RROnlyDiamondResult:
     estimate: float
@@ -61,13 +77,16 @@ class RROnlyDiamondResult:
 
 
 def estimate_rr_only_diamonds(
-    graph: SimpleGraph, epsilon: float, *, seed: int | None = None,
+    graph: SimpleGraph, epsilon: float, *, seed: int | None = None, blocked: bool = False,
 ) -> RROnlyDiamondResult:
     """Use the entire epsilon for the existing one-owner RR table, exactly once."""
     epsilon = validate_epsilon(epsilon)
     if seed is not None and (isinstance(seed, bool) or not isinstance(seed, Integral) or seed < 0):
         raise ValueError("seed must be nonnegative integer")
     rng = np.random.default_rng(None if seed is None else int(seed))
+    if blocked:
+        weights, _ = rr_matrix_rowwise(graph, epsilon, rng)
+        return RROnlyDiamondResult(_blocked_polynomial(weights), epsilon, graph.num_vertices)
     bits = sample_rr_upper(graph, epsilon, rng)
     weights = rr_matrix(graph.num_vertices, bits, epsilon)
     return RROnlyDiamondResult(diamond_polynomial(weights), epsilon, graph.num_vertices)

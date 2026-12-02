@@ -16,7 +16,7 @@ import numpy as np
 from private_graphlets.four_clique_exact import ranks, select_outgoing, validate_cap, validate_order
 from private_graphlets.graph import SimpleGraph
 from private_graphlets.noise import validate_epsilon
-from private_graphlets.randomized_response import rr_matrix, rr_parameters, sample_rr_upper
+from private_graphlets.randomized_response import rr_matrix, rr_matrix_rowwise, rr_parameters, sample_rr_upper
 
 
 @dataclass(frozen=True)
@@ -75,8 +75,15 @@ def conditional_sensitivity(cap: int, epsilon_rr: float) -> float:
 
 def local_score(selected: Sequence[int], weights: np.ndarray) -> float:
     with np.errstate(over="raise", invalid="raise"):
-        value = math.fsum(float(weights[a,b]*weights[a,c]*weights[b,c])
-                          for a,b,c in combinations(selected, 3))
+        if len(weights) > 4604 and len(selected) >= 64:
+            # U_ij is zero unless i<j. (U@U)_ik * U_ik sums exactly the
+            # products indexed by i<j<k; block the output for high-degree clients.
+            upper = np.triu(weights[np.ix_(selected, selected)], 1)
+            value = math.fsum(np.sum((upper[i:i+128] @ upper) * upper[i:i+128])
+                              for i in range(0, len(selected), 128))
+        else:
+            value = math.fsum(float(weights[a,b]*weights[a,c]*weights[b,c])
+                              for a,b,c in combinations(selected, 3))
     if not math.isfinite(value):
         raise FloatingPointError("local score exceeds finite float64 range")
     return value
@@ -147,7 +154,7 @@ class ProtocolTranscript:
     order: tuple[int, ...]
     cap_reports: tuple[float, ...]
     cap: int
-    rr_upper: tuple[bool, ...]
+    rr_upper: tuple[bool, ...] | bytes
     local_reports: tuple[float, ...]
 
 
@@ -178,7 +185,7 @@ def simulate_four_cliques(graph: SimpleGraph, epsilon: float, *,
     n = graph.num_vertices
     # Keep the historical dense-simulator limit unless the caller explicitly
     # selects the large SNAP k-CoreD/public-cap evaluation path.
-    limit = 4604 if large_public_cap and ordering == "kcore" and cap_mode == "public" else 1000
+    limit = 12008 if large_public_cap and ordering == "kcore" and cap_mode == "public" else 1000
     if n > limit:
         raise ValueError(f"dense four-clique simulator supports at most {limit} vertices")
     if ordering=="kcore" and public_order is not None:
@@ -210,8 +217,11 @@ def simulate_four_cliques(graph: SimpleGraph, epsilon: float, *,
         cap=cap_from_reports(cap_reports,n,budget.cap,beta)
     sensitivity = conditional_sensitivity(cap, budget.rr)
     scale = sensitivity / budget.count
-    reports = sample_rr_upper(graph, budget.rr, rng_rr)
-    weights = rr_matrix(n, reports, budget.rr)
+    if n > 4604:
+        weights, reports = rr_matrix_rowwise(graph, budget.rr, rng_rr, keep_reports=True)
+    else:
+        reports = sample_rr_upper(graph, budget.rr, rng_rr)
+        weights = rr_matrix(n, reports, budget.rr)
     local = tuple(local_count_report(v, neighbors, rank, cap, weights, scale, rng_count)
                   for v, neighbors in enumerate(graph.adjacency))
     total=math.fsum(local)

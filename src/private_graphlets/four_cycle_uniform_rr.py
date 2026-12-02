@@ -173,3 +173,66 @@ def simulate_four_cycles_private(
                     for r, alpha in zip(schedule.requests, alphas, strict=True))
     return FourCycleRelease(aggregate(schedule, alphas, reports), float(epsilon),
                             schedule, alphas, reports)
+
+
+def estimate_compact(graph: SimpleGraph, epsilon: float, *, seed: int) -> float:
+    """Same uniform-cycle protocol, storing vertex IDs and global K_e in numeric arrays."""
+    _positive(epsilon)
+    n = graph.num_vertices
+    q = sample_count(n)
+    if not q:
+        return 0.
+    if n > 12008:
+        raise ValueError("compact schedule supports up to 12008 vertices")
+    rng = np.random.default_rng(seed)
+    cycles = np.empty((q, 4), dtype=np.uint16)
+    participation = np.zeros(n*(n-1)//2, dtype=np.uint32)
+    block = 16384
+
+    def edge_index(x, y):
+        hi = np.maximum(x, y)
+        return hi*(hi-1)//2 + np.minimum(x, y)
+
+    for start in range(0, q, block):
+        dest = cycles[start:start+block]
+        # Uniform ordered draws conditioned on four distinct IDs, independently
+        # per candidate. Sorting gives a uniform four-set. Keep cross-row repeats.
+        vertices = rng.integers(n, size=(len(dest), 4))
+        while True:
+            vertices.sort(axis=1)
+            bad = np.any(vertices[:, 1:] == vertices[:, :-1], axis=1)
+            if not bad.any():
+                break
+            vertices[bad] = rng.integers(n, size=(int(bad.sum()), 4))
+        a, b, c, d = vertices.T
+        order = rng.integers(3, size=len(dest))
+        dest[:, 0] = a
+        dest[:, 1] = np.where(order == 2, c, b)
+        dest[:, 2] = np.choose(order, [c, d, b])
+        dest[:, 3] = np.where(order == 1, c, d)
+        a, b, c, d = dest.astype(np.int64).T
+        for x, y in ((a,b), (c,b), (a,d), (c,d)):
+            np.add.at(participation, edge_index(x,y), 1)
+
+    # All candidates now contributed to K. Use the original scalar RR parameter
+    # calculation for each possible positive K and fresh independent wedge coins.
+    params = np.array([(0., 1.)] + [rr_parameters(epsilon/k)
+                      for k in range(1, int(participation.max())+1)])
+
+    def products():
+        for start in range(0, q, block):
+            a, b, c, d = cycles[start:start+block].astype(np.int64).T
+            values = []
+            for center in (b, d):
+                k = np.maximum(participation[edge_index(center,a)], participation[edge_index(center,c)])
+                flip, gap = params[k].T
+                wedges = np.fromiter((u in graph.adjacency[v] and w in graph.adjacency[v]
+                                      for u,v,w in zip(a,center,c)), dtype=bool, count=len(a))
+                bits = wedges ^ (rng.random(len(a)) < flip)
+                values.append((bits - flip) / gap)
+            yield from values[0] * values[1]
+
+    estimate = (3 * comb(n, 4) / q) * fsum(products())
+    if not isfinite(estimate):
+        raise OverflowError("estimate exceeds floating-point simulation range")
+    return estimate

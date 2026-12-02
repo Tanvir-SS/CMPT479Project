@@ -42,6 +42,11 @@ data/processed/snap_large/*
 !data/processed/snap_large/*.edges
 !data/processed/snap_large/*.mapping.json
 !data/processed/snap_large/graph_manifest.json
+!data/processed/snap_10k/
+data/processed/snap_10k/*
+!data/processed/snap_10k/*.edges
+!data/processed/snap_10k/*.mapping.json
+!data/processed/snap_10k/graph_manifest.json
 experiments/results/*
 !experiments/results/README.md
 plots/*

@@ -1,5 +1,17 @@
 # Project status
 
+Updated **2026-12-01 (America/Vancouver)**.
+
+**Phase 37 complete — opt-in SNAP graphs above 10,000 vertices**
+
+- [x] Download three archives and preserve every source vertex.
+- [x] Validate canonical files through the prepared loader and native ESCAPE.
+- [x] Save public maximum degrees, exact ground truth and a separate manifest.
+
+[Phase 37 dataset checkpoint](checkpoints/37_snap_10k.md)
+
+## Preserved checkpoint 36 completion
+
 Updated **2026-11-26 (America/Vancouver)**.
 
 **Phase 36 complete — large SNAP tailed triangle comparison**

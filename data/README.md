@@ -131,3 +131,12 @@ most 1,000 vertices. This dedicated preparation path checks the larger input siz
 requires `n⁴ < 2⁵³` for the four-vertex counting arithmetic, and uses the existing
 parser to validate the native output header `n, 2m` and integer counts.
 Each native invocation has a 120-second timeout and a 1 GiB address-space limit.
+
+## SNAP graphs above 10,000 vertices
+
+Select the separate [snap_10k manifest](processed/snap_10k/graph_manifest.json)
+for Gnutella04, ca-HepPh and Wikipedia Crocodile. Each record is directly usable
+with `load_prepared_graph(record)` and supplies `public_D_max`, computed on the
+public processed graph. The corresponding [ground-truth index](fixtures/expected_counts.json)
+uses the key `snap_10k`. See the [preparation checkpoint](../docs/status/checkpoints/37_snap_10k.md)
+for edge accounting and reproduction. Existing evaluation grids retain their original inputs.
